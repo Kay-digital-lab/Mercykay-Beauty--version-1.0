@@ -1,0 +1,6 @@
+{
+  "name": "Mercykay Beauty",
+  "description": "Mercykay hair and beauty products catalog, search, and cart app that formats buyer orders neatly for WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
