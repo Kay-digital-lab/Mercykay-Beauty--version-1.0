@@ -31,7 +31,8 @@ android {
       storePassword = System.getenv("STORE_PASSWORD")
       keyAlias = "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
-    
+    }
+  }
 
   buildTypes {
     release {
