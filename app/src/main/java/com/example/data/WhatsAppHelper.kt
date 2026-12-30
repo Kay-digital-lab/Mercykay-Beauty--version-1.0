@@ -136,6 +136,128 @@ object OrderFormatter {
         }
     }
 
+    fun formatCartonOrderMessage(
+        storeName: String,
+        orderNumber: String,
+        items: List<CartItemWithProduct>,
+        currencySymbol: String,
+        deliveryMethod: DeliveryMethod,
+        deliveryFee: Double,
+        buyerName: String = "",
+        buyerAddress: String = "",
+        buyerNotes: String = "",
+        timestamp: Long = System.currentTimeMillis(),
+    ): String {
+        val totalCartons = items.sumOf { it.quantity }
+        val pricedItems = items.filter { (cartonInfoForSku(it.product.sku)?.cartonPrice ?: 0.0) > 0.0 }
+        val unpricedCount = items.count { (cartonInfoForSku(it.product.sku)?.cartonPrice ?: 0.0) <= 0.0 }
+        val subtotal = pricedItems.sumOf { (cartonInfoForSku(it.product.sku)?.cartonPrice ?: 0.0) * it.quantity }
+        val appliedDelivery = if (deliveryMethod == DeliveryMethod.DELIVERY && pricedItems.isNotEmpty()) deliveryFee else 0.0
+        val total = subtotal + appliedDelivery
+        val dateStr = formatTimestamp(timestamp)
+
+        return buildString {
+            appendLine("*NEW ORDER (CARTONS) — ${storeName.uppercase(Locale.getDefault())}*")
+            appendLine("Order #: $orderNumber")
+            appendLine("Order Type: *BUYING IN CARTONS*")
+            appendLine("Date: $dateStr")
+            appendLine("━━━━━━━━━━━━━━")
+            appendLine("*Items (${formatCartonCount(totalCartons)} total):*")
+            items.forEachIndexed { idx, item ->
+                val variantPart = if (item.variant.isNotBlank()) " (${item.variant})" else ""
+                val cartonInfo = cartonInfoForSku(item.product.sku)
+                val cartonPrice = cartonInfo?.cartonPrice ?: 0.0
+                val countLabel = formatCartonCount(item.quantity)
+                appendLine("${idx + 1}. *${item.product.name}*$variantPart")
+                if (cartonPrice > 0.0) {
+                    val lineTotal = cartonPrice * item.quantity
+                    appendLine("   $countLabel × ${formatMoney(cartonPrice, currencySymbol)} = ${formatMoney(lineTotal, currencySymbol)}")
+                } else {
+                    appendLine("   $countLabel · Message seller for carton price")
+                }
+            }
+            appendLine("━━━━━━━━━━━━━━")
+            if (pricedItems.isNotEmpty()) {
+                appendLine("Subtotal: ${formatMoney(subtotal, currencySymbol)}")
+                if (deliveryMethod == DeliveryMethod.DELIVERY && appliedDelivery > 0.0) {
+                    appendLine("Delivery: ${formatMoney(appliedDelivery, currencySymbol)}")
+                } else if (deliveryMethod == DeliveryMethod.PICKUP) {
+                    appendLine("Fulfillment: Store Pickup (Free)")
+                } else {
+                    appendLine("Fulfillment: Delivery")
+                }
+                val suffix = if (unpricedCount > 0) " (+ $unpricedCount carton price to confirm)" else ""
+                appendLine("*TOTAL: ${formatMoney(total, currencySymbol)}*$suffix")
+            } else {
+                appendLine("Fulfillment: ${deliveryMethod.label}")
+                appendLine("Carton Price: *Message seller for carton price*")
+            }
+            appendLine("━━━━━━━━━━━━━━")
+            if (buyerName.isNotBlank()) {
+                appendLine("Customer: ${buyerName.trim()}")
+            }
+            if (deliveryMethod == DeliveryMethod.DELIVERY && buyerAddress.isNotBlank()) {
+                appendLine("Address: ${buyerAddress.trim()}")
+            }
+            if (buyerNotes.isNotBlank()) {
+                appendLine("Note: ${buyerNotes.trim()}")
+            }
+            if (unpricedCount > 0) {
+                appendLine("Please confirm availability, carton prices where needed, and payment details. Thank you!")
+            } else {
+                appendLine("Please confirm availability & payment details for this CARTON order. Thank you!")
+            }
+            if (deliveryMethod == DeliveryMethod.DELIVERY) {
+                if (buyerAddress.isBlank()) {
+                    append("📍 Please send your delivery address after this message to aid delivery.")
+                } else {
+                    append("📍 Kindly confirm or update your delivery address above to aid delivery.")
+                }
+            }
+        }
+    }
+
+    fun formatSingleCartonInquiryMessage(
+        storeName: String,
+        productName: String,
+        variant: String,
+        cartonCount: Int,
+        cartonPrice: Double = 0.0,
+        currencySymbol: String = "₦",
+    ): String {
+        val variantPart = if (variant.isNotBlank()) " ($variant)" else ""
+        val countLabel = formatCartonCount(cartonCount)
+        return buildString {
+            appendLine("Hello *$storeName*!")
+            appendLine("I am buying in *CARTONS*:")
+            appendLine("• *$productName*$variantPart")
+            if (cartonPrice > 0.0) {
+                appendLine("• Quantity: $countLabel × ${formatMoney(cartonPrice, currencySymbol)} = ${formatMoney(cartonPrice * cartonCount, currencySymbol)}")
+            } else {
+                appendLine("• Quantity: $countLabel")
+                appendLine("• Price: Message seller for carton price")
+            }
+            appendLine("Thank you!")
+            append("📍 Please send your delivery address after this message to aid delivery.")
+        }
+    }
+
+    fun formatMissingItemSearchMessage(
+        storeName: String,
+        query: String,
+    ): String {
+        val cleanQuery = query.trim()
+        return buildString {
+            appendLine("Hello *$storeName*!")
+            if (cleanQuery.isNotEmpty()) {
+                appendLine("I searched for \"$cleanQuery\" in the app and could not find it.")
+            } else {
+                appendLine("I am looking for an item not seen in the app.")
+            }
+            append("Please can I ask for price and availability? Thank you!")
+        }
+    }
+
     fun sanitizePhoneDigits(rawPhone: String): String {
         return rawPhone.filter { it.isDigit() }
     }

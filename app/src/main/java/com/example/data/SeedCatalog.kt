@@ -2,6 +2,20 @@ package com.example.data
 
 import kotlin.math.roundToLong
 
+data class CartonInfo(
+    val cartonPrice: Double,
+    val unitsPerCarton: Int,
+)
+
+private val cartonInfoBacking = mutableMapOf<String, CartonInfo>()
+
+fun cartonInfoForSku(sku: String): CartonInfo? {
+    if (cartonInfoBacking.isEmpty()) PriceListSeedProducts
+    return cartonInfoBacking[sku]
+}
+
+fun formatCartonCount(count: Int): String = if (count == 1) "1 carton" else "$count cartons"
+
 private fun unitPrice(ctn: Long, ctns: Int): Double = (ctn.toDouble() / ctns.toDouble()).roundToLong().toDouble()
 
 private fun pricedItem(
@@ -16,6 +30,10 @@ private fun pricedItem(
     variants: String = "Color 1|Color 1B|Color 2|Color 4|Color 27|Color 30|Color 99J",
     featured: Boolean = false,
 ): ProductEntity {
+    cartonInfoBacking[sku] = CartonInfo(
+        cartonPrice = ctn.toDouble(),
+        unitsPerCarton = ctns,
+    )
     val unit = unitPrice(ctn, ctns)
     val specParts = buildList {
         if (inch.isNotBlank()) add(inch)

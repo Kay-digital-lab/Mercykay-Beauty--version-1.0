@@ -31,11 +31,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
@@ -82,10 +84,14 @@ import com.example.data.WhatsAppLaunchResult
 import com.example.data.WhatsAppLauncher
 import com.example.ui.components.ProductDetailSheet
 import com.example.ui.screens.CartScreen
+import com.example.ui.screens.CartonDetailSheet
+import com.example.ui.screens.CartonsScreen
 import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.SettingsSheet
+import com.example.data.cartonInfoForSku
+import com.example.data.formatCartonCount
 import com.example.ui.theme.SwiftCartTheme
 import com.example.ui.theme.SwiftTheme
 import com.example.viewmodel.StoreViewModel
@@ -123,9 +129,38 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
         }
     }
 
-    // Back gesture returns from secondary tabs to Shop
-    BackHandler(enabled = uiState.activeTab != AppTab.SHOP) {
-        viewModel.selectTab(AppTab.SHOP)
+    val openMissingItemWhatsApp: (String) -> Unit = { query ->
+        val message = com.example.data.OrderFormatter.formatMissingItemSearchMessage(
+            storeName = uiState.settings.storeName,
+            query = query,
+        )
+        when (
+            WhatsAppLauncher.launchOrder(
+                context = context,
+                sellerPhone = uiState.settings.sellerWhatsApp,
+                message = message,
+            )
+        ) {
+            WhatsAppLaunchResult.OpenedWhatsApp ->
+                showToast("Opening WhatsApp to message seller")
+            WhatsAppLaunchResult.OpenedBrowserFallback ->
+                showToast(context.getString(R.string.msg_whatsapp_missing))
+            WhatsAppLaunchResult.OpenedShareChooser ->
+                showToast("Choose an app to message the seller")
+            WhatsAppLaunchResult.MissingPhone -> {
+                showToast(context.getString(R.string.msg_no_phone))
+                viewModel.openSettings()
+            }
+        }
+    }
+
+    // Back gesture returns from Cartons page to Shop units, or from secondary tabs to Shop
+    BackHandler(enabled = uiState.isCartonsPageOpen || uiState.activeTab != AppTab.SHOP) {
+        if (uiState.isCartonsPageOpen) {
+            viewModel.closeCartonsPage()
+        } else {
+            viewModel.selectTab(AppTab.SHOP)
+        }
     }
 
     SwiftCartTheme(darkTheme = isDark) {
@@ -143,23 +178,36 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                             titleContentColor = MaterialTheme.colorScheme.onBackground,
                         ),
                         navigationIcon = {
-                            IconButton(
-                                onClick = { viewModel.toggleQuickTheme(isDark) },
-                                modifier = Modifier.testTag("toggle_theme_button"),
-                            ) {
-                                AnimatedContent(
-                                    targetState = isDark,
-                                    transitionSpec = {
-                                        (fadeIn(tween(220)) + scaleIn(initialScale = 0.7f))
-                                            .togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.7f))
-                                    },
-                                    label = "theme_icon",
-                                ) { dark ->
+                            if (uiState.isCartonsPageOpen) {
+                                IconButton(
+                                    onClick = { viewModel.closeCartonsPage() },
+                                    modifier = Modifier.testTag("cartons_back_button"),
+                                ) {
                                     Icon(
-                                        imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                        contentDescription = stringResource(R.string.action_toggle_theme),
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(R.string.cd_back_to_units),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
+                                }
+                            } else {
+                                IconButton(
+                                    onClick = { viewModel.toggleQuickTheme(isDark) },
+                                    modifier = Modifier.testTag("toggle_theme_button"),
+                                ) {
+                                    AnimatedContent(
+                                        targetState = isDark,
+                                        transitionSpec = {
+                                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.7f))
+                                                .togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.7f))
+                                        },
+                                        label = "theme_icon",
+                                    ) { dark ->
+                                        Icon(
+                                            imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = stringResource(R.string.action_toggle_theme),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -171,7 +219,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Spa,
+                                            imageVector = if (uiState.isCartonsPageOpen) Icons.Rounded.Inventory2 else Icons.Rounded.Spa,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
@@ -181,7 +229,9 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (uiState.settings.storeName.startsWith("Mercykay", ignoreCase = true)) {
+                                        text = if (uiState.isCartonsPageOpen) {
+                                            stringResource(R.string.buy_in_cartons)
+                                        } else if (uiState.settings.storeName.startsWith("Mercykay", ignoreCase = true)) {
                                             "Mercykay"
                                         } else {
                                             uiState.settings.storeName
@@ -192,7 +242,11 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     )
                                 }
                                 Text(
-                                    text = stringResource(R.string.tagline_storefront),
+                                    text = if (uiState.isCartonsPageOpen) {
+                                        "Wholesale · Order in cartons"
+                                    } else {
+                                        stringResource(R.string.tagline_storefront)
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -214,7 +268,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                     )
                 },
                 bottomBar = {
-                    if (!useNavRail) {
+                    if (!useNavRail && !uiState.isCartonsPageOpen) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             tonalElevation = 3.dp,
@@ -257,7 +311,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                         .fillMaxSize()
                         .padding(innerPadding),
                 ) {
-                    if (useNavRail) {
+                    if (useNavRail && !uiState.isCartonsPageOpen) {
                         NavigationRail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             modifier = Modifier.fillMaxHeight(),
@@ -289,7 +343,46 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                             .background(MaterialTheme.colorScheme.background),
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        Crossfade(
+                        if (uiState.isCartonsPageOpen) {
+                            CartonsScreen(
+                                uiState = uiState,
+                                onCategorySelected = viewModel::setCartonsCategory,
+                                onSortSelected = viewModel::setCartonsSort,
+                                onQueryChange = viewModel::setCartonsQuery,
+                                onProductClick = viewModel::openCartonDetail,
+                                onAddCarton = { prod ->
+                                    viewModel.addCartons(prod)
+                                    showToast("Added 1 carton of ${prod.name}")
+                                },
+                                onDecrementCarton = viewModel::decrementCartonDefault,
+                                onClearCartons = {
+                                    viewModel.clearCartonsSelection()
+                                    showToast("Cartons selection cleared")
+                                },
+                                onSendCartonOrderWhatsApp = {
+                                    val order = viewModel.recordCartonOrder() ?: return@CartonsScreen
+                                    when (
+                                        WhatsAppLauncher.launchOrder(
+                                            context = context,
+                                            sellerPhone = order.sellerPhone,
+                                            message = order.formattedMessage,
+                                        )
+                                    ) {
+                                        WhatsAppLaunchResult.OpenedWhatsApp ->
+                                            showToast("Carton order #${order.orderNumber} ready in WhatsApp!")
+                                        WhatsAppLaunchResult.OpenedBrowserFallback ->
+                                            showToast(context.getString(R.string.msg_whatsapp_missing))
+                                        WhatsAppLaunchResult.OpenedShareChooser ->
+                                            showToast("Choose an app to share order #${order.orderNumber}")
+                                        WhatsAppLaunchResult.MissingPhone -> {
+                                            showToast(context.getString(R.string.msg_no_phone))
+                                            viewModel.openSettings()
+                                        }
+                                    }
+                                },
+                                onMessageSellerMissingItem = openMissingItemWhatsApp,
+                            )
+                        } else Crossfade(
                             targetState = uiState.activeTab,
                             animationSpec = tween(220),
                             label = "tab_crossfade",
@@ -307,6 +400,8 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     },
                                     onQuickDecrement = viewModel::decrementProductDefault,
                                     onExploreClick = { viewModel.selectTab(AppTab.SEARCH) },
+                                    onBuyInCartonsClick = viewModel::openCartonsPage,
+                                    onMessageSellerMissingItem = openMissingItemWhatsApp,
                                 )
 
                                 AppTab.SEARCH -> SearchScreen(
@@ -324,6 +419,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                         showToast("Added ${prod.name} to cart")
                                     },
                                     onQuickDecrement = viewModel::decrementProductDefault,
+                                    onMessageSellerMissingItem = openMissingItemWhatsApp,
                                 )
 
                                 AppTab.CART -> CartScreen(
@@ -437,6 +533,48 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                 showToast(context.getString(R.string.msg_whatsapp_missing))
                             WhatsAppLaunchResult.OpenedShareChooser ->
                                 showToast("Share inquiry for ${product.name}")
+                            WhatsAppLaunchResult.MissingPhone -> {
+                                showToast(context.getString(R.string.msg_no_phone))
+                                viewModel.openSettings()
+                            }
+                        }
+                    },
+                )
+            }
+
+            // Carton Detail Sheet
+            uiState.selectedCartonProduct?.let { product ->
+                val cartonInfo = cartonInfoForSku(product.sku)
+                CartonDetailSheet(
+                    product = product,
+                    currencySymbol = uiState.settings.currencySymbol,
+                    onDismiss = viewModel::closeCartonDetail,
+                    onAddCartons = { variant, qty ->
+                        viewModel.addCartons(product, variant, qty)
+                        showToast("Added ${formatCartonCount(qty)} of ${product.name}")
+                    },
+                    onMessageSellerCarton = { variant, qty ->
+                        val inquiry = com.example.data.OrderFormatter.formatSingleCartonInquiryMessage(
+                            storeName = uiState.settings.storeName,
+                            productName = product.name,
+                            variant = variant,
+                            cartonCount = qty,
+                            cartonPrice = cartonInfo?.cartonPrice ?: 0.0,
+                            currencySymbol = uiState.settings.currencySymbol,
+                        )
+                        when (
+                            WhatsAppLauncher.launchOrder(
+                                context = context,
+                                sellerPhone = uiState.settings.sellerWhatsApp,
+                                message = inquiry,
+                            )
+                        ) {
+                            WhatsAppLaunchResult.OpenedWhatsApp ->
+                                showToast("Opening WhatsApp for ${formatCartonCount(qty)} of ${product.name}")
+                            WhatsAppLaunchResult.OpenedBrowserFallback ->
+                                showToast(context.getString(R.string.msg_whatsapp_missing))
+                            WhatsAppLaunchResult.OpenedShareChooser ->
+                                showToast("Share carton order for ${product.name}")
                             WhatsAppLaunchResult.MissingPhone -> {
                                 showToast(context.getString(R.string.msg_no_phone))
                                 viewModel.openSettings()

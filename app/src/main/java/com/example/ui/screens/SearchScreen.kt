@@ -73,6 +73,7 @@ fun SearchScreen(
     onProductClick: (ProductEntity) -> Unit,
     onQuickAdd: (ProductEntity) -> Unit,
     onQuickDecrement: (ProductEntity) -> Unit,
+    onMessageSellerMissingItem: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -297,12 +298,9 @@ fun SearchScreen(
 
             if (uiState.searchResults.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                    EmptyStateView(
-                        icon = Icons.Rounded.SearchOff,
-                        title = stringResource(R.string.empty_search_title),
-                        subtitle = stringResource(R.string.empty_search_subtitle),
-                        actionLabel = stringResource(R.string.action_reset_filters),
-                        onAction = onResetFilters,
+                    SearchNoResultsWhatsAppState(
+                        onMessageSeller = { onMessageSellerMissingItem(filters.searchQuery) },
+                        onResetFilters = onResetFilters,
                     )
                 }
             } else {

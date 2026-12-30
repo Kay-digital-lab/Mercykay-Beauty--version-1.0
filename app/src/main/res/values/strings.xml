@@ -42,4 +42,11 @@
     <string name="cd_close_sheet">Close</string>
     <string name="cd_copy_receipt">Copy order message</string>
     <string name="delivery_address_after_message_info">Please include your delivery address after sending the automated WhatsApp message to aid fast delivery.</string>
+    <string name="buy_in_cartons">Buy in Cartons</string>
+    <string name="buy_in_cartons_subtitle">Order full cartons instead of single units</string>
+    <string name="message_seller_carton_price">Message seller for carton price</string>
+    <string name="search_no_results_whatsapp_info">For items not seen here, message the seller directly on WhatsApp to ask for price and availability</string>
+    <string name="action_message_seller_whatsapp">Message seller on WhatsApp</string>
+    <string name="action_order_cartons_whatsapp">Order Cartons on WhatsApp</string>
+    <string name="cd_back_to_units">Back to units page</string>
 </resources>

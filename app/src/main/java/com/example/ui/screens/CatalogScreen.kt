@@ -33,8 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -81,6 +81,8 @@ fun CatalogScreen(
     onQuickAdd: (ProductEntity) -> Unit,
     onQuickDecrement: (ProductEntity) -> Unit,
     onExploreClick: () -> Unit,
+    onBuyInCartonsClick: () -> Unit,
+    onMessageSellerMissingItem: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -120,6 +122,62 @@ fun CatalogScreen(
                         storePhoneDisplay = uiState.settings.sellerWhatsApp,
                         onExploreClick = onExploreClick,
                     )
+                }
+            }
+
+            // Prominent "Buy in Cartons" Button
+            item(span = { GridItemSpan(maxLineSpan) }, key = "buy_in_cartons_button") {
+                Surface(
+                    onClick = onBuyInCartonsClick,
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("buy_in_cartons_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Inventory2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.buy_in_cartons),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Text(
+                                text = stringResource(R.string.buy_in_cartons_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
 
@@ -226,12 +284,9 @@ fun CatalogScreen(
             // Product Cards or Empty State
             if (uiState.catalogProducts.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                    EmptyStateView(
-                        icon = Icons.Rounded.SearchOff,
-                        title = stringResource(R.string.empty_search_title),
-                        subtitle = stringResource(R.string.empty_search_subtitle),
-                        actionLabel = stringResource(R.string.action_reset_filters),
-                        onAction = {
+                    SearchNoResultsWhatsAppState(
+                        onMessageSeller = { onMessageSellerMissingItem(uiState.filters.catalogQuickQuery) },
+                        onResetFilters = {
                             onQuickQueryChange("")
                             onCategorySelected(ProductCategory.ALL)
                         },
