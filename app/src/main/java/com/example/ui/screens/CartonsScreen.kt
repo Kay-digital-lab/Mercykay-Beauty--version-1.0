@@ -1,16 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,8 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +95,10 @@ import com.example.ui.components.ProductImage
 import com.example.ui.theme.SwiftTheme
 import com.example.viewmodel.StoreUiState
 
+private val CartonCardScrimBrush = Brush.verticalGradient(
+    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)
+)
+
 @Composable
 fun CartonsScreen(
     uiState: StoreUiState,
@@ -112,6 +112,7 @@ fun CartonsScreen(
     onSendCartonOrderWhatsApp: () -> Unit,
     onMessageSellerMissingItem: (String) -> Unit,
     modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val currency = uiState.settings.currencySymbol
@@ -125,6 +126,7 @@ fun CartonsScreen(
         }
 
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -139,7 +141,11 @@ fun CartonsScreen(
                 .testTag("cartons_grid"),
         ) {
             // Search bar
-            item(span = { GridItemSpan(maxLineSpan) }, key = "cartons_search") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "cartons_search",
+                contentType = "search_bar",
+            ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -198,7 +204,11 @@ fun CartonsScreen(
             }
 
             // Wholesale Cartons Banner
-            item(span = { GridItemSpan(maxLineSpan) }, key = "cartons_banner") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "cartons_banner",
+                contentType = "cartons_banner",
+            ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
@@ -240,7 +250,11 @@ fun CartonsScreen(
             }
 
             // Category Pills
-            item(span = { GridItemSpan(maxLineSpan) }, key = "cartons_categories") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "cartons_categories",
+                contentType = "categories",
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -249,16 +263,10 @@ fun CartonsScreen(
                 ) {
                     ProductCategory.entries.forEach { category ->
                         val selected = uiState.filters.cartonsCategory == category
-                        val bg by animateColorAsState(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerLowest,
-                            label = "carton_cat_bg",
-                        )
-                        val fg by animateColorAsState(
-                            if (selected) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            label = "carton_cat_fg",
-                        )
+                        val bg = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerLowest
+                        val fg = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         Surface(
                             onClick = { onCategorySelected(category) },
                             shape = RoundedCornerShape(999.dp),
@@ -285,7 +293,11 @@ fun CartonsScreen(
             }
 
             // Section header + count + sort menu
-            item(span = { GridItemSpan(maxLineSpan) }, key = "cartons_header") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "cartons_header",
+                contentType = "header",
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -341,7 +353,11 @@ fun CartonsScreen(
 
             // Empty State or Carton Cards
             if (uiState.cartonsProducts.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "cartons_empty") {
+                item(
+                    span = { GridItemSpan(maxLineSpan) },
+                    key = "cartons_empty",
+                    contentType = "empty",
+                ) {
                     SearchNoResultsWhatsAppState(
                         onMessageSeller = { onMessageSellerMissingItem(uiState.filters.cartonsQuery) },
                         onResetFilters = {
@@ -354,15 +370,15 @@ fun CartonsScreen(
                 items(
                     items = uiState.cartonsProducts,
                     key = { it.id },
+                    contentType = { "carton_product" },
                 ) { product ->
                     CartonProductCard(
                         product = product,
-                        cartonCount = uiState.cartonCountForProduct(product.id),
+                        cartonCount = uiState.cartonQuantitiesByProduct[product.id] ?: 0,
                         currencySymbol = currency,
                         onCardClick = { onProductClick(product) },
                         onAddCarton = { onAddCarton(product) },
                         onDecrementCarton = { onDecrementCarton(product) },
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -376,8 +392,6 @@ fun CartonsScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Surface(
-                tonalElevation = 6.dp,
-                shadowElevation = 10.dp,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -471,6 +485,12 @@ private fun CartonProductCard(
 ) {
     val cartonInfo = remember(product.sku) { cartonInfoForSku(product.sku) }
     val hasCartonPrice = cartonInfo != null && cartonInfo.cartonPrice > 0.0
+    val categoryUpper = remember(product.category) { product.categoryEnum.label.uppercase() }
+    val formattedCartonPrice = remember(cartonInfo, currencySymbol) {
+        if (cartonInfo != null && cartonInfo.cartonPrice > 0.0) {
+            OrderFormatter.formatMoney(cartonInfo.cartonPrice, currencySymbol)
+        } else null
+    }
 
     Surface(
         modifier = modifier
@@ -479,7 +499,6 @@ private fun CartonProductCard(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
-        tonalElevation = 1.dp,
         onClick = onCardClick,
     ) {
         Column {
@@ -521,11 +540,7 @@ private fun CartonProductCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(42.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)
-                                )
-                            )
+                            .background(CartonCardScrimBrush)
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -552,7 +567,7 @@ private fun CartonProductCard(
                     .padding(bottom = 12.dp, top = 2.dp),
             ) {
                 Text(
-                    text = product.categoryEnum.label.uppercase(),
+                    text = categoryUpper,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -568,10 +583,10 @@ private fun CartonProductCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
 
-                if (hasCartonPrice) {
+                if (formattedCartonPrice != null) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = OrderFormatter.formatMoney(cartonInfo!!.cartonPrice, currencySymbol),
+                            text = formattedCartonPrice,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -596,95 +611,86 @@ private fun CartonProductCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                AnimatedContent(
-                    targetState = cartonCount,
-                    transitionSpec = {
-                        (fadeIn(spring(dampingRatio = 0.8f)) + scaleIn(initialScale = 0.92f))
-                            .togetherWith(fadeOut() + scaleOut(targetScale = 0.92f))
-                    },
-                    label = "carton_qty_morph",
-                ) { qty ->
-                    if (qty <= 0) {
+                if (cartonCount <= 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (product.inStock) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                            .clickable(enabled = product.inStock, onClick = onAddCarton)
+                            .testTag("add_carton_${product.sku}")
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Add 1 carton of ${product.name}",
+                                tint = if (product.inStock) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (product.inStock) "Add carton" else "Out of stock",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (product.inStock) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (product.inStock) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
-                                .clickable(enabled = product.inStock, onClick = onAddCarton)
-                                .testTag("add_carton_${product.sku}")
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                .clip(CircleShape)
+                                .clickable(onClick = onDecrementCarton)
+                                .testTag("dec_carton_${product.sku}"),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Add 1 carton of ${product.name}",
-                                    tint = if (product.inStock) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (product.inStock) "Add carton" else "Out of stock",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (product.inStock) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onDecrementCarton)
-                                    .testTag("dec_carton_${product.sku}"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Remove,
-                                    contentDescription = "Remove 1 carton of ${product.name}",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                            Text(
-                                text = formatCartonCount(qty),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
+                            Icon(
+                                imageVector = Icons.Rounded.Remove,
+                                contentDescription = "Remove 1 carton of ${product.name}",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
                             )
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .clickable(enabled = product.inStock, onClick = onAddCarton)
-                                    .testTag("inc_carton_${product.sku}"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Add 1 carton of ${product.name}",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                        }
+                        Text(
+                            text = formatCartonCount(cartonCount),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(enabled = product.inStock, onClick = onAddCarton)
+                                .testTag("inc_carton_${product.sku}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Add 1 carton of ${product.name}",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
                 }

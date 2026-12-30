@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -89,6 +90,7 @@ fun CartScreen(
     onShareMessage: (String) -> Unit,
     onBrowseCatalog: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val currency = uiState.settings.currencySymbol
     var previewExpanded by remember { mutableStateOf(true) }
@@ -111,6 +113,7 @@ fun CartScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
@@ -120,7 +123,7 @@ fun CartScreen(
                 .testTag("cart_list"),
         ) {
             // Header row
-            item(key = "cart_header") {
+            item(key = "cart_header", contentType = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -155,6 +158,7 @@ fun CartScreen(
             items(
                 items = uiState.cartItems,
                 key = { it.cartKey },
+                contentType = { "cart_item" },
             ) { item ->
                 CartItemRow(
                     item = item,
@@ -162,19 +166,16 @@ fun CartScreen(
                     onIncrement = { onQuantityChange(item.cartKey, item.quantity + 1) },
                     onDecrement = { onQuantityChange(item.cartKey, item.quantity - 1) },
                     onRemove = { onRemoveItem(item.cartKey) },
-                    modifier = Modifier.animateItem(),
                 )
             }
 
             // Buyer & Fulfillment Card
-            item(key = "buyer_details") {
+            item(key = "buyer_details", contentType = "buyer_details") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -255,14 +256,13 @@ fun CartScreen(
             }
 
             // Live Formatted WhatsApp Message Preview
-            item(key = "whatsapp_preview") {
+            item(key = "whatsapp_preview", contentType = "whatsapp_preview") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = SwiftTheme.extended.whatsappBubbleBg,
                     border = BorderStroke(1.dp, SwiftTheme.extended.whatsappBubbleBorder),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize()
                         .testTag("whatsapp_preview_card"),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -400,7 +400,7 @@ fun CartScreen(
             }
 
             // Totals & Quote Summary Card
-            item(key = "totals_card") {
+            item(key = "totals_card", contentType = "totals_card") {
                 val hasPriced = uiState.cartItems.any { it.product.price > 0.0 }
                 val unpricedCount = uiState.cartItems.count { it.product.price <= 0.0 }
                 Surface(
@@ -488,8 +488,6 @@ fun CartScreen(
         // Sticky Bottom Checkout Dock
         val hasPricedInCart = uiState.cartItems.any { it.product.price > 0.0 }
         Surface(
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),

@@ -1,12 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +43,10 @@ import com.example.data.OrderFormatter
 import com.example.data.ProductEntity
 import com.example.ui.theme.SwiftTheme
 
+private val CardCornerScrimBrush = Brush.verticalGradient(
+    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)
+)
+
 @Composable
 fun ProductCard(
     product: ProductEntity,
@@ -59,6 +57,11 @@ fun ProductCard(
     onQuickDecrement: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val categoryUpper = remember(product.category) { product.categoryEnum.label.uppercase() }
+    val formattedPrice = remember(product.price, currencySymbol) {
+        if (product.price > 0.0) OrderFormatter.formatMoney(product.price, currencySymbol) else null
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -66,7 +69,6 @@ fun ProductCard(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
-        tonalElevation = 1.dp,
         onClick = onCardClick,
     ) {
         Column {
@@ -111,11 +113,7 @@ fun ProductCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(42.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)
-                                )
-                            )
+                            .background(CardCornerScrimBrush)
                     )
                     // Top-left featured badge or category tag
                     if (product.isFeatured) {
@@ -172,7 +170,7 @@ fun ProductCard(
                     .padding(bottom = 12.dp, top = 2.dp),
             ) {
                 Text(
-                    text = product.categoryEnum.label.uppercase(),
+                    text = categoryUpper,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -201,9 +199,9 @@ fun ProductCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    if (product.price > 0.0) {
+                    if (formattedPrice != null) {
                         Text(
-                            text = OrderFormatter.formatMoney(product.price, currencySymbol),
+                            text = formattedPrice,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -227,89 +225,80 @@ fun ProductCard(
                         }
                     }
 
-                    AnimatedContent(
-                        targetState = quantityInCart,
-                        transitionSpec = {
-                            (fadeIn(spring(dampingRatio = 0.8f)) + scaleIn(initialScale = 0.88f))
-                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.88f))
-                        },
-                        label = "qty_morph",
-                    ) { qty ->
-                        if (qty <= 0) {
+                    if (quantityInCart <= 0) {
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(
+                                    if (product.inStock) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .clickable(enabled = product.inStock, onClick = onQuickAdd)
+                                .testTag("add_product_${product.sku}")
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.cd_increase_qty, product.name),
+                                    tint = if (product.inStock) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = if (product.inStock) "Add" else "Out",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (product.inStock) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 2.dp),
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(CircleShape)
-                                    .background(
-                                        if (product.inStock) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                                    )
-                                    .clickable(enabled = product.inStock, onClick = onQuickAdd)
-                                    .testTag("add_product_${product.sku}")
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    .clickable(onClick = onQuickDecrement)
+                                    .testTag("dec_product_${product.sku}"),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = stringResource(R.string.cd_increase_qty, product.name),
-                                        tint = if (product.inStock) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(
-                                        text = if (product.inStock) "Add" else "Out",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (product.inStock) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 2.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(CircleShape)
-                                        .clickable(onClick = onQuickDecrement)
-                                        .testTag("dec_product_${product.sku}"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Remove,
-                                        contentDescription = stringResource(R.string.cd_decrease_qty, product.name),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                Text(
-                                    text = qty.toString(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                Icon(
+                                    imageVector = Icons.Rounded.Remove,
+                                    contentDescription = stringResource(R.string.cd_decrease_qty, product.name),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(CircleShape)
-                                        .clickable(enabled = product.inStock, onClick = onQuickAdd)
-                                        .testTag("inc_product_${product.sku}"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = stringResource(R.string.cd_increase_qty, product.name),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                            }
+                            Text(
+                                text = quantityInCart.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 2.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable(enabled = product.inStock, onClick = onQuickAdd)
+                                    .testTag("inc_product_${product.sku}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.cd_increase_qty, product.name),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         }
                     }

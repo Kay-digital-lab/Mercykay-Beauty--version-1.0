@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.R
@@ -42,6 +43,7 @@ enum class AppTab(val label: String) {
     ORDERS("Orders"),
 }
 
+@Immutable
 @Entity(tableName = "products")
 data class ProductEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -74,6 +76,7 @@ data class CartItemEntity(
     val addedAt: Long = System.currentTimeMillis(),
 )
 
+@Immutable
 @Entity(tableName = "orders")
 data class OrderHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -89,6 +92,7 @@ data class OrderHistoryEntity(
     val sellerPhone: String,
 )
 
+@Immutable
 data class CartItemWithProduct(
     val cartKey: String,
     val product: ProductEntity,
@@ -98,6 +102,7 @@ data class CartItemWithProduct(
     val lineTotal: Double get() = product.price * quantity
 }
 
+@Immutable
 data class StoreSettings(
     val storeName: String = "Mercykay Hair & Beauty Products",
     val sellerWhatsApp: String = "+2347030051929",

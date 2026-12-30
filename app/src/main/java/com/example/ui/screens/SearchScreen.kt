@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -75,6 +77,7 @@ fun SearchScreen(
     onQuickDecrement: (ProductEntity) -> Unit,
     onMessageSellerMissingItem: (String) -> Unit,
     modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val filters = uiState.filters
@@ -92,6 +95,7 @@ fun SearchScreen(
         }
 
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -100,7 +104,11 @@ fun SearchScreen(
                 .fillMaxSize()
                 .testTag("search_results_grid"),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "search_header") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "search_header",
+                contentType = "search_header",
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -297,7 +305,11 @@ fun SearchScreen(
             }
 
             if (uiState.searchResults.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
+                item(
+                    span = { GridItemSpan(maxLineSpan) },
+                    key = "empty",
+                    contentType = "empty",
+                ) {
                     SearchNoResultsWhatsAppState(
                         onMessageSeller = { onMessageSellerMissingItem(filters.searchQuery) },
                         onResetFilters = onResetFilters,
@@ -307,15 +319,15 @@ fun SearchScreen(
                 items(
                     items = uiState.searchResults,
                     key = { it.id },
+                    contentType = { "product" },
                 ) { product ->
                     ProductCard(
                         product = product,
-                        quantityInCart = uiState.quantityForProduct(product.id),
+                        quantityInCart = uiState.unitQuantitiesByProduct[product.id] ?: 0,
                         currencySymbol = currency,
                         onCardClick = { onProductClick(product) },
                         onQuickAdd = { onQuickAdd(product) },
                         onQuickDecrement = { onQuickDecrement(product) },
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }

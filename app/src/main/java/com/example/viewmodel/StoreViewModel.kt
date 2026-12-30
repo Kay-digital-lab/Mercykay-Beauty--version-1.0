@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
@@ -19,14 +20,18 @@ import com.example.data.StoreSettings
 import com.example.data.ThemeMode
 import com.example.data.cartonInfoForSku
 import com.example.data.formatCartonCount
+import com.example.ui.components.ProductImageLoaderHolder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class FilterState(
     val catalogCategory: ProductCategory = ProductCategory.ALL,
     val catalogSort: SortOption = SortOption.FEATURED,
@@ -41,6 +46,7 @@ data class FilterState(
     val cartonsQuery: String = "",
 )
 
+@Immutable
 data class CheckoutDraft(
     val buyerName: String = "",
     val buyerAddress: String = "",
@@ -49,6 +55,7 @@ data class CheckoutDraft(
     val orderNumber: String = OrderFormatter.generateOrderNumber(),
 )
 
+@Immutable
 data class StoreUiState(
     val products: List<ProductEntity> = emptyList(),
     val catalogProducts: List<ProductEntity> = emptyList(),
@@ -65,6 +72,8 @@ data class StoreUiState(
     val cartonsProducts: List<ProductEntity> = emptyList(),
     val cartonQuantities: Map<String, Pair<ProductEntity, Pair<String, Int>>> = emptyMap(),
     val selectedCartonProduct: ProductEntity? = null,
+    val unitQuantitiesByProduct: Map<Int, Int> = emptyMap(),
+    val cartonQuantitiesByProduct: Map<Int, Int> = emptyMap(),
     val isLoaded: Boolean = false,
 ) {
     val totalCartQuantity: Int get() = cartItems.sumOf { it.quantity }
@@ -87,11 +96,11 @@ data class StoreUiState(
         get() = cartonQuantities.values.count { (cartonInfoForSku(it.first.sku)?.cartonPrice ?: 0.0) <= 0.0 }
 
     fun cartonCountForProduct(productId: Int): Int {
-        return cartonQuantities.values.filter { it.first.id == productId }.sumOf { it.second.second }
+        return cartonQuantitiesByProduct[productId] ?: 0
     }
 
     fun quantityForProduct(productId: Int): Int {
-        return cartItems.filter { it.product.id == productId }.sumOf { it.quantity }
+        return unitQuantitiesByProduct[productId] ?: 0
     }
 
     val previewWhatsAppMessage: String
@@ -191,6 +200,17 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             key to (prod to (triple.second to triple.third))
         }.toMap()
 
+        val unitQtyByProduct = buildMap<Int, Int> {
+            for (item in cartJoined) {
+                put(item.product.id, (get(item.product.id) ?: 0) + item.quantity)
+            }
+        }
+        val cartonQtyByProduct = buildMap<Int, Int> {
+            for (entry in joinedCartons.values) {
+                put(entry.first.id, (get(entry.first.id) ?: 0) + entry.second.second)
+            }
+        }
+
         StoreUiState(
             products = base.products,
             catalogProducts = catalogFiltered,
@@ -207,9 +227,11 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             cartonsProducts = cartonsFiltered,
             cartonQuantities = joinedCartons,
             selectedCartonProduct = nav.selectedCartonProductId?.let { productsById[it] },
+            unitQuantitiesByProduct = unitQtyByProduct,
+            cartonQuantitiesByProduct = cartonQtyByProduct,
             isLoaded = true,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = StoreUiState(),
@@ -218,6 +240,9 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            ProductImageLoaderHolder.preloadAll(getApplication())
         }
     }
 

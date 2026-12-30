@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +13,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -119,55 +121,59 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Store Settings",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_settings_sheet")) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.cd_close_sheet),
-                    )
-                }
-            }
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf("WhatsApp & Theme", "Manage Catalog")
-                tabs.forEachIndexed { idx, label ->
-                    SegmentedButton(
-                        selected = activeSection == idx,
-                        onClick = { activeSection = idx },
-                        shape = SegmentedButtonDefaults.itemShape(idx, tabs.size),
-                        icon = {
-                            Icon(
-                                imageVector = if (idx == 0) Icons.Rounded.Storefront else Icons.Rounded.Inventory2,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag("settings_tab_$idx"),
+            item(key = "settings_header", contentType = "header") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = "Store Settings",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_settings_sheet")) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_close_sheet),
+                            )
+                        }
+                    }
+
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val tabs = listOf("WhatsApp & Theme", "Manage Catalog")
+                        tabs.forEachIndexed { idx, label ->
+                            SegmentedButton(
+                                selected = activeSection == idx,
+                                onClick = { activeSection = idx },
+                                shape = SegmentedButtonDefaults.itemShape(idx, tabs.size),
+                                icon = {
+                                    Icon(
+                                        imageVector = if (idx == 0) Icons.Rounded.Storefront else Icons.Rounded.Inventory2,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                modifier = Modifier.testTag("settings_tab_$idx"),
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
             }
 
             if (activeSection == 0) {
+                item(key = "settings_form", contentType = "form") {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(
                     value = storeName,
                     onValueChange = { storeName = it },
@@ -240,8 +246,11 @@ fun SettingsSheet(
                 ) {
                     Text(stringResource(R.string.action_save), style = MaterialTheme.typography.labelLarge)
                 }
+                    }
+                }
             } else {
                 // Add New Hair & Beauty Product Form
+                item(key = "add_product_form", contentType = "add_form") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -352,15 +361,24 @@ fun SettingsSheet(
                         }
                     }
                 }
+                }
 
-                HorizontalDivider(color = SwiftTheme.extended.cardBorder)
+                item(key = "catalog_divider_header", contentType = "section_header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HorizontalDivider(color = SwiftTheme.extended.cardBorder)
 
-                Text(
-                    text = "Existing catalog (${products.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                products.forEach { prod ->
+                        Text(
+                            text = "Existing catalog (${products.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(
+                    items = products,
+                    key = { it.id },
+                    contentType = { "catalog_row" },
+                ) { prod ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,

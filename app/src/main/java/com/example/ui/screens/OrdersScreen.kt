@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,8 +70,10 @@ fun OrdersScreen(
     onOpenSettings: () -> Unit,
     onBrowseCatalog: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
@@ -79,7 +82,7 @@ fun OrdersScreen(
             .testTag("orders_list"),
     ) {
         // Active Seller WhatsApp Card
-        item(key = "seller_banner") {
+        item(key = "seller_banner", contentType = "banner") {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = SwiftTheme.extended.whatsappBubbleBg,
@@ -135,7 +138,7 @@ fun OrdersScreen(
         }
 
         if (uiState.orders.isEmpty()) {
-            item(key = "orders_empty") {
+            item(key = "orders_empty", contentType = "empty") {
                 EmptyStateView(
                     icon = Icons.Rounded.ReceiptLong,
                     title = stringResource(R.string.empty_orders_title),
@@ -145,7 +148,7 @@ fun OrdersScreen(
                 )
             }
         } else {
-            item(key = "orders_header") {
+            item(key = "orders_header", contentType = "header") {
                 Text(
                     text = "Recent Orders (${uiState.orders.size})",
                     style = MaterialTheme.typography.titleLarge,
@@ -156,13 +159,13 @@ fun OrdersScreen(
             items(
                 items = uiState.orders,
                 key = { it.id },
+                contentType = { "order_card" },
             ) { order ->
                 OrderHistoryCard(
                     order = order,
                     onResend = { onResendOrder(order) },
                     onCopy = { onCopyOrder(order) },
                     onDelete = { onDeleteOrder(order.id) },
-                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -185,7 +188,6 @@ private fun OrderHistoryCard(
         border = BorderStroke(1.dp, SwiftTheme.extended.cardBorder),
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize()
             .testTag("order_card_${order.orderNumber}"),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

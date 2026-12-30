@@ -1,10 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +81,7 @@ fun CatalogScreen(
     onBuyInCartonsClick: () -> Unit,
     onMessageSellerMissingItem: (String) -> Unit,
     modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
@@ -94,7 +92,11 @@ fun CatalogScreen(
             else -> 2
         }
 
+        val showHero = uiState.filters.catalogQuickQuery.isBlank() &&
+            uiState.filters.catalogCategory == ProductCategory.ALL
+
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -104,19 +106,23 @@ fun CatalogScreen(
                 .testTag("catalog_grid"),
         ) {
             // Inline Search Bar
-            item(span = { GridItemSpan(maxLineSpan) }, key = "search_bar") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "search_bar",
+                contentType = "search_bar",
+            ) {
                 QuickSearchBar(
                     query = uiState.filters.catalogQuickQuery,
                     onQueryChange = onQuickQueryChange,
                 )
             }
 
-            // Editorial Hero Banner (hide smoothly when actively typing a quick filter)
-            item(span = { GridItemSpan(maxLineSpan) }, key = "hero_banner") {
-                AnimatedVisibility(
-                    visible = uiState.filters.catalogQuickQuery.isBlank() &&
-                        uiState.filters.catalogCategory == ProductCategory.ALL,
-                    enter = fadeIn(spring()) + slideInVertically { -it / 6 },
+            // Editorial Hero Banner (added/removed cleanly without leaving an empty animated slot)
+            if (showHero) {
+                item(
+                    span = { GridItemSpan(maxLineSpan) },
+                    key = "hero_banner",
+                    contentType = "hero_banner",
                 ) {
                     EditorialBeautyHero(
                         storePhoneDisplay = uiState.settings.sellerWhatsApp,
@@ -126,13 +132,15 @@ fun CatalogScreen(
             }
 
             // Prominent "Buy in Cartons" Button
-            item(span = { GridItemSpan(maxLineSpan) }, key = "buy_in_cartons_button") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "buy_in_cartons_button",
+                contentType = "cartons_cta",
+            ) {
                 Surface(
                     onClick = onBuyInCartonsClick,
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    tonalElevation = 2.dp,
-                    shadowElevation = 3.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("buy_in_cartons_button"),
@@ -182,7 +190,11 @@ fun CatalogScreen(
             }
 
             // Category Pills
-            item(span = { GridItemSpan(maxLineSpan) }, key = "category_pills") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "category_pills",
+                contentType = "categories",
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -191,16 +203,10 @@ fun CatalogScreen(
                 ) {
                     ProductCategory.entries.forEach { category ->
                         val selected = uiState.filters.catalogCategory == category
-                        val bg by animateColorAsState(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerLowest,
-                            label = "cat_bg",
-                        )
-                        val fg by animateColorAsState(
-                            if (selected) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            label = "cat_fg",
-                        )
+                        val bg = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerLowest
+                        val fg = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         Surface(
                             onClick = { onCategorySelected(category) },
                             shape = RoundedCornerShape(999.dp),
@@ -227,7 +233,11 @@ fun CatalogScreen(
             }
 
             // Section header + count + sort menu
-            item(span = { GridItemSpan(maxLineSpan) }, key = "section_header") {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                key = "section_header",
+                contentType = "header",
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -283,7 +293,11 @@ fun CatalogScreen(
 
             // Product Cards or Empty State
             if (uiState.catalogProducts.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
+                item(
+                    span = { GridItemSpan(maxLineSpan) },
+                    key = "empty",
+                    contentType = "empty",
+                ) {
                     SearchNoResultsWhatsAppState(
                         onMessageSeller = { onMessageSellerMissingItem(uiState.filters.catalogQuickQuery) },
                         onResetFilters = {
@@ -296,15 +310,15 @@ fun CatalogScreen(
                 items(
                     items = uiState.catalogProducts,
                     key = { it.id },
+                    contentType = { "product" },
                 ) { product ->
                     ProductCard(
                         product = product,
-                        quantityInCart = uiState.quantityForProduct(product.id),
+                        quantityInCart = uiState.unitQuantitiesByProduct[product.id] ?: 0,
                         currencySymbol = uiState.settings.currencySymbol,
                         onCardClick = { onProductClick(product) },
                         onQuickAdd = { onQuickAdd(product) },
                         onQuickDecrement = { onQuickDecrement(product) },
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -381,12 +395,13 @@ private fun EditorialBeautyHero(
 ) {
     val start = SwiftTheme.extended.heroGradientStart
     val end = SwiftTheme.extended.heroGradientEnd
+    val heroBrush = remember(start, end) { Brush.linearGradient(listOf(start, end)) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(start, end)))
+            .background(heroBrush)
             .clickable(onClick = onExploreClick)
             .testTag("hero_banner_card"),
     ) {
@@ -464,7 +479,6 @@ private fun EditorialBeautyHero(
             // Asymmetric layered photo frame
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                shadowElevation = 6.dp,
                 color = Color.White.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                 modifier = Modifier

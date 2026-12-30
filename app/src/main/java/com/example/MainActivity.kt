@@ -6,8 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -121,6 +121,12 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    val catalogGridState = rememberLazyGridState()
+    val searchGridState = rememberLazyGridState()
+    val cartonsGridState = rememberLazyGridState()
+    val cartListState = rememberLazyListState()
+    val ordersListState = rememberLazyListState()
 
     val showToast: (String) -> Unit = { msg ->
         scope.launch {
@@ -381,13 +387,10 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     }
                                 },
                                 onMessageSellerMissingItem = openMissingItemWhatsApp,
+                                gridState = cartonsGridState,
                             )
-                        } else Crossfade(
-                            targetState = uiState.activeTab,
-                            animationSpec = tween(220),
-                            label = "tab_crossfade",
-                        ) { tab ->
-                            when (tab) {
+                        } else {
+                            when (uiState.activeTab) {
                                 AppTab.SHOP -> CatalogScreen(
                                     uiState = uiState,
                                     onCategorySelected = viewModel::setCatalogCategory,
@@ -402,6 +405,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     onExploreClick = { viewModel.selectTab(AppTab.SEARCH) },
                                     onBuyInCartonsClick = viewModel::openCartonsPage,
                                     onMessageSellerMissingItem = openMissingItemWhatsApp,
+                                    gridState = catalogGridState,
                                 )
 
                                 AppTab.SEARCH -> SearchScreen(
@@ -420,6 +424,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     },
                                     onQuickDecrement = viewModel::decrementProductDefault,
                                     onMessageSellerMissingItem = openMissingItemWhatsApp,
+                                    gridState = searchGridState,
                                 )
 
                                 AppTab.CART -> CartScreen(
@@ -463,6 +468,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                         WhatsAppLauncher.sharePlainText(context, msg, "Share order")
                                     },
                                     onBrowseCatalog = { viewModel.selectTab(AppTab.SHOP) },
+                                    listState = cartListState,
                                 )
 
                                 AppTab.ORDERS -> OrdersScreen(
@@ -494,6 +500,7 @@ fun SwiftCartApp(viewModel: StoreViewModel = viewModel()) {
                                     onDeleteOrder = viewModel::deleteOrder,
                                     onOpenSettings = viewModel::openSettings,
                                     onBrowseCatalog = { viewModel.selectTab(AppTab.SHOP) },
+                                    listState = ordersListState,
                                 )
                             }
                         }
